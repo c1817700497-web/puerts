@@ -30,13 +30,27 @@ runs:
         cd unity
         npm i
         cd ${{ inputs.build_proj_dir }}
+        # 1. 确保带有 --with_symbols
         ANDROID_NDK=~/android-ndk-r21b node ../cli make --platform android --backend ${{ inputs.backend }} --config ${{ inputs.config }} --websocket ${{ inputs.websocket }} --with_symbols
-        rm -rf .backends/${{ inputs.backend }}
-    - name: Upload
+        # 2. 注意：暂时不要运行 rm -rf .backends，否则可能会删掉有用的中间产物
+        # rm -rf .backends/${{ inputs.backend }}
+
+    # 【新增步骤】上传带符号表的原始库（未精简版）
+    - name: Upload Native Symbols
+      uses: actions/upload-artifact@v4
+      with:
+        # 这里直接去编译输出目录拿文件，这些文件通常是没被 strip 过的
+        path: |
+          unity/native_src/build_android_*/libpuerts.so
+          unity/native_src/build_android_*/libpuerts.symbol.so~
+        name: Android_Native_Symbols_${{ inputs.backend }}_${{ inputs.config }}
+
+    - name: Upload Plugins
       uses: actions/upload-artifact@v4
       with:
         path: ./unity/Assets/core/upm/Plugins/**/*
         name: Unity_Plugins_${{ inputs.backend }}_${{ inputs.config }}_android
+
     - name: Clean
       shell: bash
       run: rm -rf ./unity/Assets/core/upm/Plugins/**/*

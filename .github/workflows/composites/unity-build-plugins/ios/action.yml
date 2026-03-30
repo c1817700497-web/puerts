@@ -30,12 +30,24 @@ runs:
         cd unity
         npm i
         cd ${{ inputs.build_proj_dir }}
+        # 1. 确保带有 --with_symbols 参数
         node ../cli make --platform ios --backend ${{ inputs.backend }} --config ${{ inputs.config }} --websocket ${{ inputs.websocket }} --with_symbols
-    - name: Upload
+        
+    # 【新增步骤】上传带符号表的 iOS 原始静态库（.a文件）
+    # 在 iOS 中，符号信息通常直接嵌入在 .a 文件中，除非它被执行了 strip。
+    # 我们直接从编译输出目录（build_ios_xxx）提取最原始的文件。
+    - name: Upload iOS Native Symbols
+      uses: actions/upload-artifact@v4
+      with:
+        path: unity/native_src/build_ios_*/libpuerts.a
+        name: iOS_Native_Symbols_${{ inputs.backend }}_${{ inputs.config }}
+
+    - name: Upload Plugins
       uses: actions/upload-artifact@v4
       with:
         path: ./unity/Assets/core/upm/Plugins/**/*
         name: Unity_Plugins_${{ inputs.backend }}_${{ inputs.config }}_ios
+
     - name: Clean
       shell: bash
       run: rm -rf ./unity/Assets/core/upm/Plugins/**/*

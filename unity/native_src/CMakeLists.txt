@@ -292,9 +292,22 @@ if ( APPLE )
     if ( IOS )
         set(CMAKE_OSX_ARCHITECTURES "$(ARCHS_STANDARD)")
         add_library(puerts STATIC
-           ${PUERTS_SRC} ${PUERTS_INC} ${BEACKEND_QUICKJS_SRC}
+        ${PUERTS_SRC} ${PUERTS_INC} ${BEACKEND_QUICKJS_SRC}
         )
-		set_xcode_property (puerts IPHONEOS_DEPLOYMENT_TARGET "7.0" "all")
+        set_xcode_property (puerts IPHONEOS_DEPLOYMENT_TARGET "7.0" "all")
+
+        # 新增：针对 iOS 的符号表保留逻辑
+        if (WITH_SYMBOLS)
+            # 强制设置 Xcode 属性，防止在构建过程中剥离符号
+            set_target_properties(puerts PROPERTIES
+                XCODE_ATTRIBUTE_STRIP_INSTALLED_PRODUCT "NO"
+                XCODE_ATTRIBUTE_COPY_PHASE_STRIP "NO"
+                XCODE_ATTRIBUTE_STRIP_STYLE "debugging"
+            )
+            # 显式添加编译参数 -g 以产生完整的调试信息
+            add_compile_options("-g")
+            message(STATUS "iOS Symbols Enabled: STRIP set to NO")
+        endif()
     else ()
         if ( NOT DEFINED FOR_SILICON )
             set(CMAKE_OSX_ARCHITECTURES x86_64)
@@ -590,11 +603,12 @@ elseif ( ANDROID )
     #set (CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--gc-sections -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/android_version.script")
     #set (CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--gc-sections")
     if (WITH_SYMBOLS)
+        # 只做备份，不要执行 strip 命令。这样生成的 libpuerts.so 就是带符号的原始大文件。
         add_custom_command(TARGET puerts POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/libpuerts.so" "${CMAKE_BINARY_DIR}/libpuerts.symbol.so~"
-                COMMAND "${ANDROID_TOOLCHAIN_PREFIX}strip" -g -S -d --strip-debug --verbose "${CMAKE_BINARY_DIR}/libpuerts.so"
-                COMMENT "Strip debug symbols done on final binary.")
+                COMMENT "Copying unstripped library for symbol backup.")
     else()
+        # 如果不开启符号表，保持原本的精简逻辑
         target_link_options(puerts PRIVATE -s)
     endif()
 	target_link_options(puerts PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384) # android 16K Pagesize
